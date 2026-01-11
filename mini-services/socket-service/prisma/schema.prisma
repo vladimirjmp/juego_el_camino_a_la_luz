@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgres"
+  url      = env("DATABASE_URL")
+}
+
+enum GameStatus {
+  WAITING
+  IN_PROGRESS
+  PAUSED
+  ENDED
+}
+
+enum PlayerStatus {
+  WAITING
+  PLAYING
+  FINISHED
+  DISCONNECTED
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILL_BLANK
+  BIBLE_REFERENCE
+  SEQUENCE
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum AchievementType {
+  FIRST_CORRECT
+  STREAK_3
+  STREAK_5
+  STREAK_7
+  STREAK_10
+  PERFECT_SCORE
+  ALL_EASY_CORRECT
+  ALL_MEDIUM_CORRECT
+  ALL_HARD_CORRECT
+  FAST_ANSWER
+  HARD_STREAK_3
+  HARD_STREAK_5
+}
+
+model Game {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  name            String?
+  status          GameStatus     @default(WAITING)
+  totalQuestions  Int            @default(10)
+  easyPercent     Int            @default(25)
+  mediumPercent   Int            @default(50)
+  hardPercent     Int            @default(25)
+  timePerQuestion Json // Map of difficulty -> seconds
+  categories      String[]
+  createdAt       DateTime       @default(now())
+  startedAt       DateTime?
+  endedAt         DateTime?
+  players         Player[]
+  questions       GameQuestion[]
+}
+
+model Player {
+  id              String         @id @default(cuid())
+  gameId          String
+  game            Game           @relation(fields: [gameId], references: [id])
+  name            String
+  avatar          String?
+  score           Int            @default(0)
+  status          PlayerStatus   @default(WAITING)
+  currentQuestion Int            @default(0)
+  streak          Int            @default(0)
+  maxStreak       Int            @default(0)
+  correctAnswers  Int            @default(0)
+  totalAnswers    Int            @default(0)
+  timeSpent       Int            @default(0)
+  connectedAt     DateTime       @default(now())
+  lastActive      DateTime       @default(now())
+  answers         PlayerAnswer[]
+  achievements    Achievement[]
+}
+
+model Question {
+  id             String         @id @default(cuid())
+  text           String
+  type           QuestionType
+  difficulty     Difficulty
+  category       String
+  options        Json
+  correctOption  String
+  explanation    String?
+  bibleReference String?
+  points         Int            @default(100)
+  isActive       Boolean        @default(true)
+  createdAt      DateTime       @default(now())
+  games          GameQuestion[]
+  answers        PlayerAnswer[]
+}
+
+model GameQuestion {
+  id         String     @id @default(cuid())
+  gameId     String
+  game       Game       @relation(fields: [gameId], references: [id])
+  questionId String
+  question   Question   @relation(fields: [questionId], references: [id])
+  order      Int
+  difficulty Difficulty
+}
+
+model PlayerAnswer {
+  id             String   @id @default(cuid())
+  playerId       String
+  player         Player   @relation(fields: [playerId], references: [id])
+  questionId     String
+  question       Question @relation(fields: [questionId], references: [id])
+  selectedOption String
+  isCorrect      Boolean
+  timeTaken      Int
+  pointsEarned   Int
+  answeredAt     DateTime @default(now())
+}
+
+model Achievement {
+  id          String          @id @default(cuid())
+  playerId    String
+  player      Player          @relation(fields: [playerId], references: [id])
+  type        AchievementType
+  unlockedAt  DateTime        @default(now())
+}
